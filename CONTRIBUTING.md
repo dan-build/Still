@@ -53,7 +53,8 @@ This runs exactly what CI runs:
 - **Keep the content security policy strict.** Never add a remote origin or inline code to the release `csp` in `src-tauri/tauri.conf.json`. Tests check every source.
 - **Never regenerate or edit the fixtures** (`fixtures/vault-v1*`, `fixtures/vault-v2*`, `fixtures/vault-behaviour-v1`) to make a test pass. A failing golden test means existing vaults would break. Every fixture is pinned in `fixtures/SHA256SUMS` (checked by `crates/still-core/tests/fixtures_pinned.rs`); a new fixture adds its line there in the same commit.
 - **Write the tests first, then refactor** the code they cover.
-- **Tests marked `it.fails` are known bugs.** When you fix one, change it to `it` in the same commit.
+- **Tests marked `it.fails` (in Rust, `#[should_panic]` on a test of the right behaviour) are known bugs.** When you fix one, flip it in the same commit.
+- **Anything that reads bytes from outside gets property tests** (proptest, as in `crates/still-core/tests/parsers.rs`): random input and changed copies of the fixtures must never panic, and a changed vault must never read or open. Before a release that touches a parser, run the fuzz targets in [`fuzz/`](fuzz/README.md) for a while (Rust nightly).
 - **Dependency advisories block CI.** `npm audit` and `cargo audit` fail on any high or critical advisory, dev tools included. To accept one that can't be fixed yet, add an entry with a reason and a review date to `scripts/npm-audit-allowlist.json` (or `.cargo/audit.toml`); an npm entry stops counting after its review date.
 - **No custom cryptography.** Use libsodium.
 - **`unsafe` Rust lives in two files only:** `crates/still-core/src/sodium.rs` (libsodium) and `src-tauri/src/macos_lock.rs` (macOS sleep and screen-lock notifications). Both crates deny it everywhere else, and each `unsafe` block explains why it's sound.

@@ -158,3 +158,51 @@ mod tests {
         }
     }
 }
+
+/// Any bytes in state.json: never a panic, and what reads writes back the
+/// same record.
+#[cfg(test)]
+mod parse_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn text() -> impl Strategy<Value = String> {
+        prop_oneof![
+            any::<String>(),
+            "\\{\"format\":\"still-state\",\"formatVersion\":1(,\"(moved|converted|saved|pending)\":\\{\"[a-zA-Z]{1,12}\":(\"[a-f0-9]{0,8}\"|1|null)\\}){0,4}\\}",
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 1024, ..ProptestConfig::default() })]
+
+        #[test]
+        fn reads_any_bytes_without_panicking(bytes in prop::collection::vec(any::<u8>(), 0..256)) {
+            let _ = Record::parse(&bytes);
+        }
+
+        #[test]
+        fn every_record_round_trips(
+            moved in prop::option::of((any::<String>(), any::<String>())),
+            converted in prop::option::of((any::<String>(), any::<String>())),
+            saved in prop::option::of((any::<String>(), prop::option::of(any::<String>()))),
+            pending in prop::option::of((any::<String>(), prop::option::of(any::<String>()))),
+        ) {
+            let record = Record {
+                moved: moved.map(|(moved_at, fingerprint)| Moved { moved_at, fingerprint }),
+                converted: converted
+                    .map(|(converted_at, fingerprint)| Converted { converted_at, fingerprint }),
+                saved: saved.map(|(file, header)| Saved { file, header }),
+                pending: pending.map(|(file, header)| Saved { file, header }),
+            };
+            prop_assert_eq!(Record::parse(&record.to_bytes()), Some(record));
+        }
+
+        #[test]
+        fn what_reads_round_trips(text in text()) {
+            if let Some(record) = Record::parse(text.as_bytes()) {
+                prop_assert_eq!(Record::parse(&record.to_bytes()), Some(record));
+            }
+        }
+    }
+}

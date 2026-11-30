@@ -1180,3 +1180,28 @@ mod tests {
         );
     }
 }
+
+/// The two markers come from the page's localStorage, so any text at all:
+/// never a panic.
+#[cfg(test)]
+mod marker_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn text() -> impl Strategy<Value = String> {
+        prop_oneof![
+            any::<String>(),
+            "\\{(\"(movedAt|convertedAt|fingerprint)\":(\"[^\"]{0,8}\"|1|null|\\[\\]),?){0,4}\\}",
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 1024, ..ProptestConfig::default() })]
+
+        #[test]
+        fn markers_read_without_panicking(text in text()) {
+            let _ = read_marker(Some(&text));
+            let _ = read_converted(Some(&text));
+        }
+    }
+}

@@ -6,9 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-11-29
+
+### Fixed
+
+- **The Words picker** in the passphrase box no longer squeezes its numbers together.
+
 ### Security
 
 - **Verifiable releases.** Each release's disk image and `SHA256SUMS.txt` now carry a signed build-provenance attestation, which shows they were built by this repository's release workflow from the tagged source: check one with `gh attestation verify <file> --repo dan-build/Still`. Release builds no longer use any build cache, the CI machines are pinned to exact images, and the workflows themselves are linted for security problems on every change.
+- **Every file parser is now property-tested**, and the parsers in still-core can also be fuzzed (`fuzz/`): random input and changed copies of real vaults never crash Still, and a changed or tampered vault file never opens as a valid one. This found that opening a v2 vault's wrapped key didn't check its version byte itself; reading the file already refused any other version first, so no vault was affected, and it's now checked in both places.
 
 ## [0.12.1] - 2026-11-25
 
@@ -234,7 +241,8 @@ First public pre-release, for macOS.
 - An Archive (recycle bin) that keeps forgotten Lenses for 7 days.
 - Offline by design: no accounts, servers or telemetry.
 
-[Unreleased]: https://github.com/dan-build/Still/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/dan-build/Still/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/dan-build/Still/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/dan-build/Still/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/dan-build/Still/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/dan-build/Still/compare/v0.10.0...v0.11.0

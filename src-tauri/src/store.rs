@@ -1612,3 +1612,82 @@ mod tests {
         assert_eq!(store.load(), Loaded::Values(values(&[("a", "2")])));
     }
 }
+
+/// Random bytes and changed copies of the real vault files never panic the
+/// reader; a changed v2 file is always unreadable (never written over), and
+/// a file only reads as v1 or v2 if it is one.
+#[cfg(test)]
+mod read_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    const V2: &[u8] = include_bytes!("../../fixtures/vault-v2-real/vault.json");
+
+    fn v1() -> Vec<u8> {
+        let data: Values =
+            serde_json::from_str(include_str!("../../fixtures/vault-v1-real/vault.json")).unwrap();
+        let mut bytes = serde_json::to_vec_pretty(&VaultFile {
+            format: FORMAT.into(),
+            format_version: FORMAT_VERSION,
+            migrated_from: Some("localStorage".into()),
+            data,
+        })
+        .unwrap();
+        bytes.push(b'\n');
+        bytes
+    }
+
+    /// Flips, inserts or deletes up to three bytes.
+    fn changed(original: &[u8], edits: &[(usize, u8, u8)]) -> Vec<u8> {
+        let mut out = original.to_vec();
+        for &(at, op, byte) in edits {
+            let len = out.len();
+            match op % 3 {
+                0 if len > 0 => out[at % len] ^= byte.max(1),
+                1 => out.insert(at % (len + 1), byte),
+                2 if len > 0 => {
+                    out.remove(at % len);
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_real_files_read() {
+        assert!(matches!(read_vault(V2), Loaded::V2(_)));
+        assert!(matches!(read_vault(&v1()), Loaded::Values(_)));
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
+
+        #[test]
+        fn any_bytes_read_without_panicking(bytes in prop::collection::vec(any::<u8>(), 0..512)) {
+            let _ = read_vault(&bytes);
+            let _ = fingerprint_vault(&bytes);
+        }
+
+        #[test]
+        fn a_changed_v2_file_is_unreadable(
+            edits in prop::collection::vec((any::<usize>(), any::<u8>(), any::<u8>()), 1..4),
+        ) {
+            let bytes = changed(V2, &edits);
+            prop_assume!(bytes != V2);
+            prop_assert!(matches!(read_vault(&bytes), Loaded::Unreadable));
+            let _ = fingerprint_vault(&bytes);
+        }
+
+        /// v1 has no checksum, so a changed file may still read; it must
+        /// never panic, and what reads is still a v1 file.
+        #[test]
+        fn a_changed_v1_file_reads_as_v1_or_not_at_all(
+            edits in prop::collection::vec((any::<usize>(), any::<u8>(), any::<u8>()), 1..4),
+        ) {
+            let bytes = changed(&v1(), &edits);
+            prop_assert!(matches!(read_vault(&bytes), Loaded::Values(_) | Loaded::Unreadable));
+            let _ = fingerprint_vault(&bytes);
+        }
+    }
+}

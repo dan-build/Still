@@ -353,6 +353,11 @@ fn open_master_key(
     kdf: &Kdf,
     password_key: &Key,
 ) -> Result<Key, Error> {
+    // The AEAD doesn't cover the version byte, so check it here too, not
+    // only in File::parse.
+    if blob[0] != BLOB_VERSION {
+        return Err(Error::Corrupt(FormatError::UnsupportedVersion(blob[0])));
+    }
     let nonce: [u8; NONCE_BYTES] = blob[1..1 + NONCE_BYTES].try_into().expect("fixed size");
     let mut opened = sodium::aead_decrypt(
         &blob[1 + NONCE_BYTES..],
