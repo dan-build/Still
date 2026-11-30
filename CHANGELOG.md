@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Verifiable releases.** Each release's disk image and `SHA256SUMS.txt` now carry a signed build-provenance attestation, which shows they were built by this repository's release workflow from the tagged source: check one with `gh attestation verify <file> --repo dan-build/Still`. Release builds no longer use any build cache, the CI machines are pinned to exact images, and the workflows themselves are linted for security problems on every change.
+
 ## [0.12.1] - 2026-11-25
 
 ### Security
