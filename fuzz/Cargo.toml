@@ -1,0 +1,51 @@
+# Coverage-guided fuzzing of still-core's parsers (cargo-fuzz, Rust nightly).
+# Outside the workspace: it never touches the app's build, lockfile or CI.
+# See README.md for how to run it.
+[package]
+name = "still-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+still-core = { path = "../crates/still-core" }
+
+# Its own workspace, so the main one never builds it.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "blobs"
+path = "fuzz_targets/blobs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "v2_file"
+path = "fuzz_targets/v2_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lists"
+path = "fuzz_targets/lists.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dates"
+path = "fuzz_targets/dates.rs"
+test = false
+doc = false
+bench = false
