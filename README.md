@@ -51,6 +51,7 @@ Still is a macOS app. The current release is a pre-release: a universal build th
 
 1. From the [Releases page](https://github.com/dan-build/Still/releases), download the `.dmg` and `SHA256SUMS.txt`.
 2. Optional but recommended: check the download. In Terminal, run `cd ~/Downloads && shasum -a 256 -c SHA256SUMS.txt`. It should print the `.dmg`'s name followed by `OK`.
+   - To also check that the download was built by this repository's release workflow from the tagged source (from v0.12.2), install GitHub's [`gh`](https://cli.github.com/) and run `gh attestation verify Still_*_universal.dmg --repo dan-build/Still`. It should report the attestation as verified.
 3. Open the `.dmg` and drag **Still** into your **Applications** folder.
 4. The app isn't signed with an Apple Developer ID yet, so macOS blocks it the first time you open it. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the message about Still.
 

@@ -21,6 +21,9 @@ env:
   CARGO_AUDIT_VERSION: "0.22.2"
   # SHA-256 of cargo-audit-x86_64-unknown-linux-musl-v0.22.2.tgz from the RustSec release.
   CARGO_AUDIT_SHA256: "7fb9497f8594b389e5fce5ef9b92db08432996895b2e0c5a0167a69ed445c428"
+  ZIZMOR_VERSION: "1.32.0"
+  # SHA-256 of zizmor-x86_64-unknown-linux-gnu.tar.gz from the zizmor release.
+  ZIZMOR_SHA256: "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b"
 
 jobs:
   audit:
@@ -28,6 +31,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Leave no token in the checked-out repo for later steps to read.
+          persist-credentials: false
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -57,3 +63,24 @@ jobs:
       # an entry with a reason in .cargo/audit.toml.
       - name: cargo audit
         run: cargo-audit audit
+
+      - name: Install zizmor (pinned release, checksum verified)
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 15 -o zizmor.tgz \
+            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ZIZMOR_SHA256}  zizmor.tgz" | sha256sum -c -
+          mkdir -p zizmor-unpacked
+          tar -xzf zizmor.tgz -C zizmor-unpacked
+          bin="$RUNNER_TEMP/zizmor-bin"
+          mkdir -p "$bin"
+          install -m 0755 "$(find zizmor-unpacked -type f -name zizmor | head -n 1)" "$bin/zizmor"
+          echo "$bin" >> "$GITHUB_PATH"
+          rm -rf zizmor.tgz zizmor-unpacked
+
+      # Lints the workflows themselves: template injection, broad permissions,
+      # unpinned or impostor actions, credentials left behind, cache poisoning.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # GitHub annotations, so each finding shows on the run and the PR.
+        run: zizmor --version && zizmor --format=github .github/workflows

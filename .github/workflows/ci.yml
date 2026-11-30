@@ -22,11 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        # Exact images, so a runner update never changes the toolchain
+        # unannounced; moving to a newer image is a deliberate change.
+        os: [ubuntu-24.04, macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Leave no token in the checked-out repo for later steps to read.
+          persist-credentials: false
 
       # A slow Ubuntu mirror once held this step for 17 minutes. Retry and
       # time out per request, and fail the step fast instead of waiting.
