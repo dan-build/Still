@@ -132,15 +132,18 @@ export default function NewPasswordFields({
               </p>
               <p className="text-12 leading-[1.4] text-g4">Write it down and keep it somewhere safe. It can’t be recovered if you forget it.</p>
               <div className="flex items-end justify-between gap-3">
-                <SegmentedControl
-                  label="Words"
-                  options={WORD_COUNTS.map((count) => ({ value: count, label: count }))}
-                  value={words}
-                  onChange={(count) => {
-                    setWords(count)
-                    void suggest(count)
-                  }}
-                />
+                {/* A set width: in this row the picker would otherwise shrink to nothing. */}
+                <div className="w-44">
+                  <SegmentedControl
+                    label="Words"
+                    options={WORD_COUNTS.map((count) => ({ value: count, label: count }))}
+                    value={words}
+                    onChange={(count) => {
+                      setWords(count)
+                      void suggest(count)
+                    }}
+                  />
+                </div>
                 <Button disabled={disabled} onClick={() => void suggest(words)}>
                   Another
                 </Button>
