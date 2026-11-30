@@ -275,9 +275,7 @@ proptest! {
     fn a_tampered_v2_vault_never_opens(at in any::<usize>(), xor in 1..=255u8) {
         let o = opened();
         let mut master = o.file.clone();
-        // Byte 0, the version byte, isn't covered yet: see
-        // a_wrapped_key_with_another_version_byte_never_opens.
-        let i = 1 + at % (master.master_key.len() - 1);
+        let i = at % master.master_key.len();
         master.master_key[i] ^= xor;
         prop_assert!(master.open_master_key(&o.password_key).is_err());
 
@@ -300,8 +298,7 @@ proptest! {
         let o = opened();
         let flip = |blob: &str| {
             let mut bytes = from_base64(blob).unwrap();
-            // Byte 0 is the version, which has its own refusal.
-            let i = 1 + at % (bytes.len() - 1);
+            let i = at % bytes.len();
             bytes[i] ^= xor;
             to_base64(&bytes)
         };
@@ -315,13 +312,10 @@ proptest! {
     }
 }
 
-/// Known bug: `open_master_key` doesn't check the wrapped app key's version
-/// byte, which XChaCha20-Poly1305 doesn't authenticate, so a key blob marked
-/// with another version still opens. Every file goes through `File::parse`,
-/// which refuses it first (the sibling below), but a decrypt should check its
-/// own version byte, as the v1 ones and `open_body` do.
+/// `open_master_key` checks the wrapped app key's version byte itself, as the
+/// v1 decrypts and `open_body` do: XChaCha20-Poly1305 doesn't authenticate
+/// it, and a decrypt mustn't rely on `File::parse` (the sibling below) alone.
 #[test]
-#[should_panic(expected = "opened with another version byte")]
 fn a_wrapped_key_with_another_version_byte_never_opens() {
     let o = opened();
     let mut file = o.file.clone();
