@@ -82,4 +82,5 @@ jobs:
       - name: zizmor
         env:
           GH_TOKEN: ${{ github.token }}
-        run: zizmor --version && zizmor .github/workflows
+        # GitHub annotations, so each finding shows on the run and the PR.
+        run: zizmor --version && zizmor --format=github .github/workflows
