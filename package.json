@@ -1,6 +1,6 @@
 {
   "name": "still",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -41,7 +41,7 @@
     "postcss": "^8.5.28",
     "tailwindcss": "4.3.3",
     "typescript": "^5.8.3",
-    "typescript-eslint": "8.71.0",
+    "typescript-eslint": "^8.75.0",
     "vite": "8.3.4",
     "vitest": "5.0.5"
   },

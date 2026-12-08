@@ -1654,6 +1654,26 @@ mod read_properties {
         out
     }
 
+    /// RUSTSEC-2026-0650: Tauri turns on serde_json's `raw_value`, and before
+    /// 1.0.157 a value nested through its private key was parsed again from
+    /// scratch, past the depth limit, so a crafted file overflowed the stack.
+    /// Here, as in the app, the feature is on.
+    #[test]
+    fn values_nested_through_the_raw_value_key_dont_overflow() {
+        let mut nested = "1".to_string();
+        for _ in 0..400 {
+            let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+                .replace('\\', "\\u005c")
+                .replace('"', "\\u0022");
+            nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+        }
+        let list = format!("[{nested}]");
+        let file = format!(r#"{{"format":"{FORMAT}","formatVersion":2,"x":{nested}}}"#);
+        assert!(matches!(read_vault(file.as_bytes()), Loaded::Unreadable));
+        assert!(v2::File::parse(&file).is_err());
+        assert!(still_core::vault::json::parse_list(Some(&list)).is_err());
+    }
+
     #[test]
     fn the_real_files_read() {
         assert!(matches!(read_vault(V2), Loaded::V2(_)));
