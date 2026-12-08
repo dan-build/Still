@@ -6,8 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
 ### Security
 
+- **A crafted file can no longer crash Still** (serde_json 1.0.157, RUSTSEC-2026-0650). JSON nested through a special key that serde_json reserves internally slipped past its nesting limit and overflowed the stack. Tauri turns on the serde_json feature behind that key, so a file made this way (chosen as a backup to restore, or put in place of the vault file) closed Still while it was being read. Nothing was read, changed or leaked, and a restore never replaces the vault before you confirm it. A test now feeds such a file to the vault file and list readers. The update also fixes the second serde_json advisory of the same day (RUSTSEC-2026-0649), which Still's own code doesn't use.
 - **Development tool updates for new advisories.** `cross-spawn` 7.1.2 (inside ESLint), `ws` 8.23.1 (inside happy-dom, which runs the UI tests) and typescript-eslint 8.75.0 (for a `minimatch` advisory). These only run while building and testing Still; none of them is in the app, which has no network code and starts no processes through Node.
 
 ## [0.12.2] - 2026-11-29
@@ -245,7 +248,8 @@ First public pre-release, for macOS.
 - An Archive (recycle bin) that keeps forgotten Lenses for 7 days.
 - Offline by design: no accounts, servers or telemetry.
 
-[Unreleased]: https://github.com/dan-build/Still/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/dan-build/Still/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/dan-build/Still/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/dan-build/Still/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/dan-build/Still/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/dan-build/Still/compare/v0.11.0...v0.12.0
