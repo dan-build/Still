@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Development tool updates for new advisories.** `cross-spawn` 7.1.2 (inside ESLint), `ws` 8.23.1 (inside happy-dom, which runs the UI tests) and typescript-eslint 8.75.0 (for a `minimatch` advisory). These only run while building and testing Still; none of them is in the app, which has no network code and starts no processes through Node.
+
 ## [0.12.2] - 2026-11-29
 
 ### Fixed
