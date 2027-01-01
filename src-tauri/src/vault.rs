@@ -135,6 +135,23 @@ impl PendingRestore {
     }
 }
 
+/// The CSV file chosen for import (import_choose), so it can be moved to
+/// the Trash once its rows are imported. Only its path: the rows stay with
+/// the backend's session, which lock drops.
+#[derive(Default)]
+pub struct ImportSource(Mutex<Option<ChosenCsv>>);
+
+pub struct ChosenCsv {
+    pub path: std::path::PathBuf,
+    pub imported: bool,
+}
+
+impl ImportSource {
+    pub fn get(&self) -> MutexGuard<'_, Option<ChosenCsv>> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+}
+
 impl Vault {
     pub fn new(storage: FileStorage) -> Self {
         Self(Mutex::new(Backend::new(storage, backend::system_clock())))

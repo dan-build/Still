@@ -12,6 +12,7 @@ import {
   USERNAME_MAX,
   type BackupSummary,
   type GeneratorOptions,
+  type ImportPreview,
   type ItemType,
   type KeptCopy,
   type LensView,
@@ -86,6 +87,17 @@ export class FakeVault implements VaultApi {
   /** The backup the open dialog picks (null for Cancel), with its password and contents. */
   backupChosen: { name: string; modifiedAt: number; password: string; summary: BackupSummary; lenses: FakeLens[] } | 'not-a-vault' | null = null
   private backupChecked = false
+  /**
+   * The CSV export the open dialog picks (null for Cancel), or a code Rust
+   * refuses it with. `values` holds each preview row's password or note, and
+   * `notes` a password row's notes, in order.
+   */
+  importFile: { name: string; preview: ImportPreview; values: string[]; notes?: (string | undefined)[] } | string | null = null
+  /** An export is chosen and waiting (as in Rust, lock drops it). */
+  importStaged = false
+  /** The imported CSV file was moved to the Trash. */
+  importTrashed = false
+  private importDone = false
   /** Copies Still kept next to the vault. */
   kept: KeptCopy[] = []
   lenses: FakeLens[] = []
@@ -223,6 +235,7 @@ export class FakeVault implements VaultApi {
     this.calls.push('lock')
     this.unlocked = false
     this.deleted = null
+    this.importStaged = false
   }
 
   async setAside() {
@@ -306,6 +319,58 @@ export class FakeVault implements VaultApi {
     if (!this.kept.some((k) => k.name === name)) throw new VaultApiError('trash-failed')
     this.kept = this.kept.filter((k) => k.name !== name)
     return this.kept
+  }
+
+  async importChoose() {
+    this.calls.push('importChoose')
+    if (!this.unlocked) throw new VaultApiError('locked')
+    const file = this.importFile
+    if (file === null) return { name: null }
+    if (typeof file === 'string') throw new VaultApiError(file)
+    this.importStaged = true
+    this.importDone = false
+    return { name: file.name, preview: file.preview }
+  }
+
+  async importConfirm(name: string, perFolder: boolean, includeDuplicates: boolean) {
+    this.calls.push('importConfirm')
+    if (!this.unlocked) throw new VaultApiError('locked')
+    if (name.trim() === '') throw new VaultApiError('empty-name')
+    const file = this.importFile
+    if (!this.importStaged || file === null || typeof file === 'string') throw new VaultApiError('nothing-chosen')
+    if (this.failChanges) throw new VaultApiError('write-failed')
+    // As in Rust: one new Lens, or one per folder in the order they appear, at the top.
+    const groups = new Map<string, FakeItem[]>()
+    let secrets = 0
+    file.preview.rows.forEach((row, i) => {
+      if (row.duplicate && !includeDuplicates) return
+      const lensName = perFolder && row.folder ? row.folder : name.trim()
+      const items = groups.get(lensName) ?? []
+      items.push({ id: this.newId(), label: row.label, type: row.type, value: file.values[i], ...details(row.type, row) })
+      const notes = file.notes?.[i]
+      if (notes) items.push({ id: this.newId(), label: `${row.label} (notes)`, type: 'note', value: notes })
+      groups.set(lensName, items)
+    })
+    const created: FakeLens[] = [...groups].map(([lensName, items]) => {
+      secrets += items.length
+      return { id: this.newId(), name: lensName, createdAt: new Date().toISOString(), items }
+    })
+    this.lenses = [...created, ...this.lenses]
+    this.importStaged = false
+    this.importDone = true
+    return { lenses: created.length, secrets, state: this.now() }
+  }
+
+  async importCancel() {
+    this.calls.push('importCancel')
+    this.importStaged = false
+  }
+
+  async importTrashSource() {
+    this.calls.push('importTrashSource')
+    if (!this.importDone) throw new VaultApiError('nothing-chosen')
+    this.importTrashed = true
+    this.importDone = false
   }
 
   async createLens(name: string) {

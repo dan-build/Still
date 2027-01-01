@@ -14,6 +14,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeVault, fakeLens, type FakeLens } from '@/test/fakeVaultApi'
+import type { ImportRow } from '@/features/vault/model/types'
 
 // The vault commands, answered by whichever FakeVault the test set up.
 const current = vi.hoisted(() => ({ vault: undefined as unknown }))
@@ -1306,5 +1307,149 @@ describe('PIN (B6)', () => {
     await screen.findByPlaceholderText('Master password')
 
     expect(screen.queryByRole('button', { name: 'Use PIN instead' })).toBeNull()
+  })
+})
+
+describe('CSV import', () => {
+  const vaultMenu = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Vault actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: item }))
+  }
+  const row = (label: string, extra: Partial<ImportRow> = {}): ImportRow => ({
+    label,
+    type: 'password',
+    username: '',
+    url: '',
+    folder: '',
+    hasNotes: false,
+    duplicate: false,
+    ...extra,
+  })
+
+  function chromeExport(vault: FakeVault) {
+    vault.importFile = {
+      name: 'Chrome Passwords.csv',
+      preview: {
+        source: 'chrome',
+        rows: [
+          row('Mail', { username: 'ana', url: 'https://www.mail.example/login', hasNotes: true }),
+          row('Shop', { username: 'ana', url: 'https://shop.example' }),
+        ],
+        skipped: [{ line: 4, label: 'Passkey site', reason: 'no-password' }],
+        oneTimeCodes: 0,
+      },
+      values: ['mail-pw', 'shop-pw'],
+      notes: ['recovery codes', undefined],
+    }
+  }
+
+  it('imports an export into a new Lens, then offers to move the file to the Trash', async () => {
+    const vault = seedVault({ lenses: [fakeLens('l1', 'Old')] })
+    chromeExport(vault)
+    await unlock()
+    vaultMenu('Import from a CSV file…')
+    await screen.findByRole('heading', { name: 'Import from Chrome' })
+    screen.getByText('2 passwords and 1 note will be imported.')
+    screen.getByText('The notes on 1 password become notes of their own, next to it.')
+    screen.getByText('1 entry has no password, so it isn’t imported.')
+    screen.getByText('ana · mail.example')
+    expect((screen.getByLabelText('Lens name') as HTMLInputElement).value).toBe('Imported from Chrome')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3 secrets' }))
+    await screen.findByText('3 secrets added to Imported from Chrome.')
+    expect(lensNames(vault.lenses)).toEqual(['Imported from Chrome', 'Old'])
+    expect(lens(vault, 'Imported from Chrome').items.map((i) => [i.label, i.value])).toEqual([
+      ['Mail', 'mail-pw'],
+      ['Mail (notes)', 'recovery codes'],
+      ['Shop', 'shop-pw'],
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }))
+    await screen.findByText('Chrome Passwords.csv moved to the Trash.')
+    expect(vault.importTrashed).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // The new Lens is open.
+    await screen.findByRole('heading', { name: 'Imported from Chrome' })
+  })
+
+  it('skips duplicates unless asked, and can make a Lens per folder', async () => {
+    const vault = seedVault()
+    vault.importFile = {
+      name: 'bitwarden.csv',
+      preview: {
+        source: 'bitwarden',
+        rows: [
+          row('Mail', { folder: 'Work', duplicate: true }),
+          row('Chat', { folder: 'Work' }),
+          row('Wi-Fi', { type: 'note' }),
+        ],
+        skipped: [],
+        oneTimeCodes: 1,
+      },
+      values: ['a', 'b', 'c'],
+    }
+    await unlock()
+    vaultMenu('Import from a CSV file…')
+    await screen.findByText('1 entry has a one-time-code secret. Still doesn’t keep those: keep them in your authenticator app.')
+    screen.getByText('Duplicate, skipped')
+    screen.getByRole('button', { name: 'Import 2 secrets' })
+    fireEvent.click(screen.getByRole('radio', { name: 'Import them too' }))
+    screen.getByRole('button', { name: 'Import 3 secrets' })
+    fireEvent.click(screen.getByRole('radio', { name: 'Skip them' }))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'A Lens per folder (1)' }))
+    screen.getByLabelText('Lens for entries without a folder')
+    fireEvent.click(screen.getByRole('button', { name: 'Import 2 secrets' }))
+    await screen.findByText('2 secrets added to 2 new Lenses.')
+    expect(lensNames(vault.lenses)).toEqual(['Work', 'Imported from Bitwarden'])
+    expect(lens(vault, 'Work').items.map((i) => i.label)).toEqual(['Chat'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the file' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(vault.importTrashed).toBe(false)
+  })
+
+  it('needs a name for the new Lens', async () => {
+    const vault = seedVault()
+    chromeExport(vault)
+    await unlock()
+    vaultMenu('Import from a CSV file…')
+    fireEvent.change(await screen.findByLabelText('Lens name'), { target: { value: '  ' } })
+    expect((screen.getByRole('button', { name: 'Import 3 secrets' }) as HTMLButtonElement).disabled).toBe(true)
+    screen.getByText('Give the new Lens a name.')
+  })
+
+  it('cancel drops the export, and so does lock', async () => {
+    const vault = seedVault()
+    chromeExport(vault)
+    await unlock()
+    vaultMenu('Import from a CSV file…')
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(vault.calls).toContain('importCancel'))
+    expect(vault.importStaged).toBe(false)
+    expect(vault.lenses).toEqual([])
+
+    vaultMenu('Import from a CSV file…')
+    await screen.findByRole('heading', { name: 'Import from Chrome' })
+    fireEvent.keyDown(document, { key: 'l', metaKey: true })
+    await screen.findByPlaceholderText('Master password')
+    expect(vault.importStaged).toBe(false)
+    await enterPassword()
+    await screen.findByRole('button', { name: /^Archive/ })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says why a file can’t be imported', async () => {
+    const vault = seedVault()
+    vault.importFile = 'unknown-format'
+    await unlock()
+    vaultMenu('Import from a CSV file…')
+    await screen.findByText(/Still can’t read this file\. It imports CSV exports from Apple Passwords/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    vault.importFile = null
+    vaultMenu('Import from a CSV file…')
+    await waitFor(() => expect(vault.calls.filter((c) => c === 'importChoose')).toHaveLength(2))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

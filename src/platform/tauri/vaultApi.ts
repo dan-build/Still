@@ -9,6 +9,7 @@ import type {
   BackupSummary,
   GeneratedPassword,
   GeneratorOptions,
+  ImportPreview,
   ItemEdit,
   KeptCopy,
   NewItem,
@@ -57,6 +58,22 @@ export interface VaultApi {
   keptList(): Promise<KeptCopy[]>
   /** Moves one kept copy to the Trash; returns what's left. */
   keptTrash(name: string): Promise<KeptCopy[]>
+  /**
+   * Chooses another password manager's CSV export (a native dialog); Rust
+   * reads it and keeps its rows until confirmed or cancelled (or the vault
+   * locks). `name` is null if cancelled. Nothing changes yet.
+   */
+  importChoose(): Promise<{ name: string | null; preview?: ImportPreview }>
+  /** Imports the chosen export into one new Lens named `name`, or one per folder. */
+  importConfirm(
+    name: string,
+    perFolder: boolean,
+    includeDuplicates: boolean,
+  ): Promise<{ lenses: number; secrets: number; state: VaultState }>
+  /** Drops the chosen export without importing it. */
+  importCancel(): Promise<void>
+  /** Moves the imported CSV file to the Trash (it holds every password in plain text). */
+  importTrashSource(): Promise<void>
   createLens(name: string): Promise<{ id: string; state: VaultState }>
   renameLens(lensId: string, name: string): Promise<VaultState>
   forgetLens(lensId: string): Promise<VaultState>
@@ -104,6 +121,10 @@ export function createTauriVaultApi(): VaultApi {
     keptList: () => call('kept_list'),
     keptTrash: (name) => call('kept_trash', { name }),
     changePassword: (current, next, stronger) => call('vault_change_password', { current, new: next, stronger }),
+    importChoose: () => call('import_choose'),
+    importConfirm: (name, perFolder, includeDuplicates) => call('import_confirm', { name, perFolder, includeDuplicates }),
+    importCancel: () => call('import_cancel'),
+    importTrashSource: () => call('import_trash_source'),
     createLens: (name) => call('lens_create', { name }),
     renameLens: (lensId, name) => call('lens_rename', { lensId, name }),
     forgetLens: (lensId) => call('lens_forget', { lensId }),

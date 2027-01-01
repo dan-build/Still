@@ -1,6 +1,6 @@
 # Fuzzing still-core
 
-Coverage-guided fuzz targets for every still-core parser that reads bytes from outside: ciphertext blobs (`blobs`), v2 vault and backup files (`v2_file`), the stored Lens lists (`lists`) and Archive dates (`dates`). The same parsers, plus the app's vault-file, `state.json` and marker readers, also have property tests that run with every `cargo test` (`crates/still-core/tests/parsers.rs` and the `*_properties` modules in `src-tauri/src`).
+Coverage-guided fuzz targets for every still-core parser that reads bytes from outside: ciphertext blobs (`blobs`), v2 vault and backup files (`v2_file`), the stored Lens lists (`lists`), Archive dates (`dates`) and other password managers' CSV exports (`csv_import`). The same parsers, plus the app's vault-file, `state.json` and marker readers, also have property tests that run with every `cargo test` (`crates/still-core/tests/parsers.rs`, `tests/import.rs` and the `*_properties` modules in `src-tauri/src`).
 
 This folder is its own Cargo workspace, so the app's build never includes it.
 

@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-31
+
+### Added
+
+- **Import from another password manager.** "Import from a CSV file…" in the vault menu reads a CSV export from Apple Passwords, Chrome (and Edge or Brave), Firefox, Bitwarden, 1Password, KeePassXC, LastPass or Proton Pass, told apart by its header row. Before anything is saved, you see what will be imported: every entry's label, username and website (never its password), which look like secrets you already have (skipped unless you choose to import them too) and which can't be imported and why (no password, a card or identity, or a field over Still's limits). The entries go into one new Lens, or one per folder, in a single save. A password's notes become a note of its own next to it, since passwords have no notes field yet; one-time-code secrets aren't imported. Afterwards Still offers to move the file, which holds every password in plain text, to the Trash. Only Still's Rust code reads the file; cancelling, or the vault locking, drops what it read.
+
+### Fixed
+
+- **Moving a file to the Trash no longer needs permission to control Finder.** On macOS, Still asked Finder to delete a kept copy through a script, which fails without macOS's Automation permission and starts another process. It now uses the system's own move-to-Trash call, for kept copies and for an imported CSV file.
+
 ### Security
 
 - **Development tool updates for new advisories.** Vite 8.4.6 (a critical advisory for a dev server exposed to the network; Still's only listens on your own machine), `ws` 8.23.4 (inside happy-dom), `js-yaml` 4.3.3, `minimatch`, `semver` and `@isaacs/nonrecursive-glob-match`. None of them is in the app. Vite builds the app's page: the newer version minifies the JavaScript slightly differently, and the CSS and fonts come out byte for byte the same.
@@ -252,7 +262,8 @@ First public pre-release, for macOS.
 - An Archive (recycle bin) that keeps forgotten Lenses for 7 days.
 - Offline by design: no accounts, servers or telemetry.
 
-[Unreleased]: https://github.com/dan-build/Still/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/dan-build/Still/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/dan-build/Still/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/dan-build/Still/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/dan-build/Still/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/dan-build/Still/compare/v0.12.0...v0.12.1

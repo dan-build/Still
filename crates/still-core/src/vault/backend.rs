@@ -35,6 +35,9 @@ use crate::session::{SecretText, SessionError, Unlocked, WrappedLensKey};
 use crate::sodium;
 use crate::v2;
 
+mod import;
+pub use import::{notes_label, ImportTarget, Imported, Preview, PreviewRow};
+
 /// The stored values, under the names older versions used in localStorage.
 pub mod keys {
     pub const MASTER_KEY: &str = "still-encrypted-master-key";
@@ -217,6 +220,8 @@ pub enum VaultError {
     EmptyLabel,
     /// A Lens's name is blank.
     EmptyName,
+    /// Nothing is waiting to be imported (none chosen, or the vault locked since).
+    NothingChosen,
     /// A secret's value is blank (JavaScript's definition of whitespace).
     EmptyValue,
     /// A change could not be saved; nothing changed.
@@ -244,6 +249,7 @@ impl VaultError {
             Self::UnknownItem => "unknown-item",
             Self::EmptyLabel => "empty-label",
             Self::EmptyName => "empty-name",
+            Self::NothingChosen => "nothing-chosen",
             Self::EmptyValue => "empty-value",
             Self::WriteFailed => "write-failed",
             Self::NeedsUpgrade => "needs-upgrade",
@@ -563,6 +569,9 @@ struct Session<K> {
     /// The secret deleted last, so it can be put back (`restore_item`).
     /// Memory only, never written; it goes with the session at lock.
     deleted: Option<Deleted>,
+    /// A CSV export read and shown for import, not yet confirmed
+    /// (`import_stage`). Memory only; it goes with the session at lock.
+    import: Option<crate::import::Parsed>,
 }
 
 /// A deleted secret as it was stored: its value stays encrypted.
@@ -600,6 +609,7 @@ impl<K: Keys> Session<K> {
             readable: HashSet::new(),
             format,
             deleted: None,
+            import: None,
         }
     }
 

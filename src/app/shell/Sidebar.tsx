@@ -23,6 +23,7 @@ interface SidebarProps {
   onBackup: () => void
   onRestore: () => void
   onKeptCopies: () => void
+  onImport: () => void
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -32,7 +33,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  * at the bottom. The top 52px are the overlay title bar: they hold the
  * window's traffic lights and drag the window.
  */
-export default function Sidebar({ lenses, selected, archiveCount, onSelect, onNewLens, onLock, onChangePassword, onBackup, onRestore, onKeptCopies, query, onQuery, searchRef }: SidebarProps) {
+export default function Sidebar({ lenses, selected, archiveCount, onSelect, onNewLens, onLock, onChangePassword, onBackup, onRestore, onKeptCopies, onImport, query, onQuery, searchRef }: SidebarProps) {
   return (
     <div
      
@@ -119,10 +120,12 @@ export default function Sidebar({ lenses, selected, archiveCount, onSelect, onNe
         <Menu
           label="Vault actions"
           side="above"
-          align="end"
+          // Opens over the main area: aligned to the sidebar's edge, it would reach the window's.
+          align="start"
           items={[
             { label: 'Save a backup…', icon: 'copy', onSelect: onBackup },
             { label: 'Restore from a backup…', icon: 'restore', onSelect: onRestore },
+            { label: 'Import from a CSV file…', icon: 'plus', onSelect: onImport },
             { label: 'Kept copies…', icon: 'archive', onSelect: onKeptCopies },
             { label: 'Change master password…', icon: 'password', onSelect: onChangePassword },
           ]}
