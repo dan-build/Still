@@ -37,6 +37,8 @@ const PAIRS: [string, string, number, string][] = [
   ['g1', 'bg', 4.5, 'primary text'],
   ['g1', 'sidebar', 4.5, 'sidebar text'],
   ['g1', 'raised', 4.5, 'dialog text'],
+  ['g1', 'field', 4.5, 'the import list'],
+  ['g2', 'raised', 4.5, 'file names in dialogs'],
   ['g1', 'selected', 4.5, 'the selected Lens'],
   ['g2', 'bg', 4.5, 'revealed values'],
   ['g2', 'sidebar', 4.5, 'notice text'],

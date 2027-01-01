@@ -84,7 +84,7 @@ export function Menu({ label, items, align = 'end', side = 'below' }: MenuProps)
           tabIndex={-1}
           onKeyDown={onKeyDown}
           className={[
-            'absolute z-30 min-w-[180px] rounded-8 bg-raised p-1',
+            'absolute z-30 w-max min-w-[180px] rounded-8 bg-raised p-1',
             side === 'above' ? 'bottom-full mb-1' : 'top-full mt-1',
             'shadow-[var(--shadow-menu)]',
             align === 'end' ? 'right-0' : 'left-0',
@@ -104,7 +104,7 @@ export function Menu({ label, items, align = 'end', side = 'below' }: MenuProps)
                 item.onSelect()
               }}
               className={[
-                'flex h-7 w-full items-center gap-2 rounded-4 px-2 text-left text-13 font-medium outline-none',
+                'flex h-7 w-full items-center gap-2 whitespace-nowrap rounded-4 px-2 text-left text-13 font-medium outline-none',
                 'transition-[background-color] duration-150 hover:bg-wash focus-visible:bg-wash focus:bg-wash',
                 item.danger ? 'text-danger' : 'text-g1',
               ].join(' ')}

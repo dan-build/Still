@@ -5,12 +5,13 @@ import type { SecretOps } from '@/features/lenses/ui/SecretList'
 import { GENERATOR_DEFAULTS, GeneratorContext } from '@/features/lenses/model/generator'
 import LensNameDialog from '@/features/lenses/ui/LensNameDialog'
 import ChangePasswordDialog from '@/features/vault/ui/ChangePasswordDialog'
+import ImportDialog from '@/features/vault/ui/ImportDialog'
 import KeptCopiesDialog from '@/features/vault/ui/KeptCopiesDialog'
 import RestoreBackupDialog from '@/features/vault/ui/RestoreBackupDialog'
 import ArchiveView from '@/features/recycle-bin/ui/ArchiveView'
 import { onAutoLocked, reportActivity } from '@/platform/tauri/session'
 import { createTauriVaultApi, VaultApiError, type VaultApi } from '@/platform/tauri/vaultApi'
-import type { GeneratorOptions, KeptCopy, LensView as Lens, VaultState, VaultStatus, VaultView } from '@/features/vault/model/types'
+import type { GeneratorOptions, ImportPreview, KeptCopy, LensView as Lens, VaultState, VaultStatus, VaultView } from '@/features/vault/model/types'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
 import { Toaster, type ToastMessage } from '@/shared/ui/Toast'
@@ -61,6 +62,26 @@ interface StillHomeProps {
   onReplaced?: () => void
 }
 
+/** Why a chosen CSV file can't be imported, by the code Rust refused it with. */
+function importError(code: string): string {
+  switch (code) {
+    case 'unknown-format':
+      return 'Still can’t read this file. It imports CSV exports from Apple Passwords, Chrome, Firefox, Bitwarden, 1Password, KeePassXC, LastPass and Proton Pass.'
+    case 'not-utf8':
+      return 'This file isn’t UTF-8 text. Export it again as CSV.'
+    case 'malformed':
+      return 'This file isn’t valid CSV. Export it again from your password manager.'
+    case 'empty':
+      return 'This file has no entries to import.'
+    case 'too-large':
+      return 'This file is larger than 10 MB, too large to be a password export.'
+    case 'too-many-rows':
+      return 'This file has more than 10,000 entries, more than Still imports at once.'
+    default:
+      return 'Couldn’t read the file.'
+  }
+}
+
 export default function StillHome({ notice, onDamaged, onReplaced }: StillHomeProps) {
   const apiRef = useRef<VaultApi | null>(null)
   const [view, setView] = useState<VaultView>({ lenses: [], bin: [], unreadable: 0 })
@@ -70,6 +91,9 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
   const [isPasswordOpen, setIsPasswordOpen] = useState(false)
   const [restoreChosen, setRestoreChosen] = useState<{ name: string; modifiedAt?: number | null } | null>(null)
   const [keptCopies, setKeptCopies] = useState<KeptCopy[] | null>(null)
+  // A CSV export Rust read for import, shown until imported or cancelled; the key starts each one afresh.
+  const [importChosen, setImportChosen] = useState<{ name: string; preview: ImportPreview } | null>(null)
+  const [importKey, setImportKey] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
   // The sidebar search; while it has text, the main area shows the results.
   const [query, setQuery] = useState('')
@@ -268,6 +292,19 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
     }
   }
 
+  const handleImport = async () => {
+    try {
+      const chosen = await api().importChoose()
+      if (chosen.name && chosen.preview) {
+        setImportKey((k) => k + 1)
+        setImportChosen({ name: chosen.name, preview: chosen.preview })
+      }
+    } catch (error) {
+      const code = error instanceof VaultApiError ? error.code : 'failed'
+      showToast({ message: importError(code), tone: 'error' })
+    }
+  }
+
   const handleSetAside = async () => {
     await api().setAside()
     setScreen('create')
@@ -285,6 +322,7 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
     setIsPasswordOpen(false)
     setRestoreChosen(null)
     setKeptCopies(null)
+    setImportChosen(null)
     setView({ lenses: [], bin: [], unreadable: 0 })
     // A copy toast would outlive what it describes; Rust clears the clipboard on lock.
     setToast((current) => (current?.countdown ? null : current))
@@ -369,6 +407,7 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
               onChangePassword={() => setIsPasswordOpen(true)}
               onBackup={handleBackup}
               onRestore={handleRestore}
+              onImport={handleImport}
               onKeptCopies={() =>
                 api()
                   .keptList()
@@ -430,6 +469,29 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
               onCheck={(password) => api().restoreCheck(password)}
               onConfirm={async () => (await api().restoreConfirm()).kept}
               onRestored={() => lock("Backup restored. Unlock it with the backup's password.")}
+            />
+            <ImportDialog
+              key={importKey}
+              chosen={importChosen}
+              onCancel={() => {
+                setImportChosen(null)
+                api()
+                  .importCancel()
+                  .catch(() => {})
+              }}
+              onConfirm={async (name, perFolder, includeDuplicates) => {
+                const { lenses: added, secrets, state } = await api().importConfirm(name, perFolder, includeDuplicates)
+                show(state)
+                // The new Lenses are at the top: show the first.
+                setQuery('')
+                setSelection(null)
+                return { lenses: added, secrets }
+              }}
+              onTrash={() => api().importTrashSource()}
+              onDone={(message) => {
+                setImportChosen(null)
+                if (message) showToast({ message })
+              }}
             />
             <KeptCopiesDialog
               copies={keptCopies}
