@@ -10,7 +10,9 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use still_core::generate::{self, Options};
 use still_core::session::{SecretText, Unlocked};
-use still_core::vault::backend::{Details, Notice, Status, Strength, UnlockFailure};
+use still_core::vault::backend::{
+    Details, ImportTarget, Notice, Preview, Status, Strength, UnlockFailure,
+};
 use still_core::vault::backup;
 use tauri::{AppHandle, Manager, State};
 
@@ -18,11 +20,14 @@ use crate::autolock::AutoLock;
 use crate::clipboard::ClipboardGuard;
 use crate::startup;
 use crate::store::{AppStore, FileCheck, Values};
-use crate::vault::{self, state, ChosenBackup, CommandError, PendingRestore, Revealed, Vault};
+use crate::vault::{
+    self, state, ChosenBackup, ChosenCsv, CommandError, ImportSource, PendingRestore, Revealed,
+    Vault,
+};
 
 /// Every command, as named in build.rs and the capability.
 #[cfg(test)]
-pub const ALL: [&str; 33] = [
+pub const ALL: [&str; 37] = [
     "vault_create",
     "vault_unlock",
     "vault_lock",
@@ -56,6 +61,10 @@ pub const ALL: [&str; 33] = [
     "password_generate",
     "passphrase_generate",
     "password_strength",
+    "import_choose",
+    "import_confirm",
+    "import_cancel",
+    "import_trash_source",
 ];
 
 /// Creates a vault and unlocks it. Argon2id runs twice (the new key is
@@ -762,6 +771,128 @@ pub fn kept_trash(
         .trash_kept(&name)
         .map_err(|_| CommandError("trash-failed"))?;
     kept_list(vault, store)
+}
+
+// ---- import ------------------------------------------------------------------
+
+/// The preview the page shows: no password or note text.
+fn preview_json(preview: &Preview) -> Value {
+    json!({
+        "source": preview.source.code(),
+        "rows": preview.rows.iter().map(|row| json!({
+            "label": row.label,
+            "type": row.kind.code(),
+            "username": row.username,
+            "url": row.url,
+            "folder": row.folder,
+            "hasNotes": row.has_notes,
+            "duplicate": row.duplicate,
+        })).collect::<Vec<_>>(),
+        "skipped": preview.skipped.iter().map(|skip| json!({
+            "line": skip.line,
+            "label": skip.label,
+            "reason": skip.reason.code(),
+        })).collect::<Vec<_>>(),
+        "oneTimeCodes": preview.one_time_codes,
+    })
+}
+
+/// Chooses a CSV export to import, while unlocked: a native open dialog,
+/// then Rust reads and parses it, wipes the bytes it read, and keeps the
+/// rows with the session until they're confirmed. Returns {name, preview}
+/// or {name: null} when the dialog was cancelled.
+#[tauri::command]
+pub async fn import_choose(
+    app: AppHandle,
+    vault: State<'_, Vault>,
+    source: State<'_, ImportSource>,
+    autolock: State<'_, AutoLock>,
+) -> Result<Value, CommandError> {
+    if !vault.backend().is_unlocked() {
+        return Err(CommandError("locked"));
+    }
+    let mut dialog = rfd::AsyncFileDialog::new().add_filter("CSV file", &["csv"]);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    let chosen = dialog.pick_file().await;
+    autolock.touch(Instant::now());
+    let Some(chosen) = chosen else {
+        return Ok(json!({ "name": null }));
+    };
+    let path = chosen.path();
+    let size = std::fs::metadata(path)
+        .map_err(|_| CommandError("read-failed"))?
+        .len();
+    if size > still_core::import::FILE_MAX as u64 {
+        return Err(CommandError("too-large"));
+    }
+    let mut bytes = std::fs::read(path).map_err(|_| CommandError("read-failed"))?;
+    let parsed = still_core::import::parse(&bytes);
+    still_core::sodium::memzero(&mut bytes);
+    let parsed = parsed.map_err(|e| CommandError(e.code()))?;
+    let preview = vault.backend().import_stage(parsed)?;
+    *source.get() = Some(ChosenCsv {
+        path: path.to_owned(),
+        imported: false,
+    });
+    Ok(json!({ "name": chosen.file_name(), "preview": preview_json(&preview) }))
+}
+
+/// Imports the chosen export's rows: into one new Lens called `name`, or
+/// with `per_folder` one per folder (rows without one go in `name`).
+/// Duplicates are left out unless `include_duplicates`. Returns {lenses,
+/// secrets, state}.
+#[tauri::command]
+pub fn import_confirm(
+    vault: State<'_, Vault>,
+    source: State<'_, ImportSource>,
+    autolock: State<'_, AutoLock>,
+    name: String,
+    per_folder: bool,
+    include_duplicates: bool,
+) -> Result<Value, CommandError> {
+    autolock.touch(Instant::now());
+    check_name(&name, "empty-name")?;
+    let mut backend = vault.backend();
+    let imported = backend.import_confirm(&ImportTarget {
+        name,
+        per_folder,
+        include_duplicates,
+    })?;
+    if let Some(chosen) = source.get().as_mut() {
+        chosen.imported = true;
+    }
+    Ok(json!({
+        "lenses": imported.lenses,
+        "secrets": imported.secrets,
+        "state": state(&backend),
+    }))
+}
+
+/// Drops the chosen export without importing it.
+#[tauri::command]
+pub fn import_cancel(vault: State<'_, Vault>, source: State<'_, ImportSource>) {
+    vault.backend().import_cancel();
+    *source.get() = None;
+}
+
+/// Moves the imported CSV file to the Trash: it holds every password in
+/// plain text. Only after its rows were imported.
+#[tauri::command]
+pub fn import_trash_source(
+    source: State<'_, ImportSource>,
+    autolock: State<'_, AutoLock>,
+) -> Result<(), CommandError> {
+    autolock.touch(Instant::now());
+    let mut chosen = source.get();
+    let path = match chosen.as_ref() {
+        Some(c) if c.imported => c.path.clone(),
+        _ => return Err(CommandError("nothing-chosen")),
+    };
+    trash::delete(&path).map_err(|_| CommandError("trash-failed"))?;
+    *chosen = None;
+    Ok(())
 }
 
 #[cfg(test)]

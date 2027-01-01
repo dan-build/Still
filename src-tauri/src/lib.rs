@@ -26,6 +26,7 @@ pub fn run() {
             )));
             app.manage(autolock::AutoLock::new(autolock::idle_timeout()));
             app.manage(vault::PendingRestore::default());
+            app.manage(vault::ImportSource::default());
             watcher::start(app.handle().clone());
             #[cfg(target_os = "macos")]
             macos_lock::watch(app.handle());
@@ -68,6 +69,10 @@ pub fn run() {
             commands::password_generate,
             commands::passphrase_generate,
             commands::password_strength,
+            commands::import_choose,
+            commands::import_confirm,
+            commands::import_cancel,
+            commands::import_trash_source,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

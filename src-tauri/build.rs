@@ -35,6 +35,10 @@ const COMMANDS: &[&str] = &[
     "password_generate",
     "passphrase_generate",
     "password_strength",
+    "import_choose",
+    "import_confirm",
+    "import_cancel",
+    "import_trash_source",
 ];
 
 fn main() {

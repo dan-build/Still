@@ -102,6 +102,10 @@ describe('the contract between the page and the Rust commands', () => {
     await api.restoreConfirm()
     await api.keptList()
     await api.keptTrash('vault-v1.json')
+    await api.importChoose()
+    await api.importConfirm('Imported', false, false)
+    await api.importCancel()
+    await api.importTrashSource()
     await api.createLens('n')
     await api.renameLens('l', 'n')
     await api.forgetLens('l')
@@ -142,6 +146,7 @@ describe('the contract between the page and the Rust commands', () => {
       'src/app/StillApp.tsx',
       'src/app/lock/UnlockScreen.tsx',
       'src/features/vault/ui/ChangePasswordDialog.tsx',
+      'src/features/vault/ui/ImportDialog.tsx',
       'src/features/vault/ui/RestoreBackupDialog.tsx',
       'src/features/vault/model/types.ts',
       'src/platform/tauri/startup.ts',

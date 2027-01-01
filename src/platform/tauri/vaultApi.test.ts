@@ -26,6 +26,10 @@ describe('the vault commands', () => {
     await api.restoreConfirm()
     await api.keptList()
     await api.keptTrash('vault-v1.json')
+    await api.importChoose()
+    await api.importConfirm(' Imported ', true, false)
+    await api.importCancel()
+    await api.importTrashSource()
     await api.changePassword('old pw', ' new pw ', true)
     await api.createLens('Work')
     await api.renameLens('a', 'Home')
@@ -57,6 +61,10 @@ describe('the vault commands', () => {
       ['restore_confirm', undefined],
       ['kept_list', undefined],
       ['kept_trash', { name: 'vault-v1.json' }],
+      ['import_choose', undefined],
+      ['import_confirm', { name: ' Imported ', perFolder: true, includeDuplicates: false }],
+      ['import_cancel', undefined],
+      ['import_trash_source', undefined],
       ['vault_change_password', { current: 'old pw', new: ' new pw ', stronger: true }],
       ['lens_create', { name: 'Work' }],
       ['lens_rename', { lensId: 'a', name: 'Home' }],

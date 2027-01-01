@@ -92,6 +92,47 @@ export interface KeptCopy {
 }
 
 /** What a backup holds, shown before it replaces the vault. */
+/** The password manager a CSV export came from, told by its header row. */
+export type ImportSource =
+  | 'apple-passwords'
+  | 'chrome'
+  | 'firefox'
+  | 'bitwarden'
+  | '1password'
+  | 'keepassxc'
+  | 'lastpass'
+  | 'proton-pass'
+
+/** A row of a CSV export, as the import preview shows it: never its password or notes. */
+export interface ImportRow {
+  label: string
+  type: 'password' | 'note'
+  /** Empty when it has none. */
+  username: string
+  url: string
+  /** The exporter's folder, group or vault; empty when none. */
+  folder: string
+  /** Its notes will be saved as a note of their own. */
+  hasNotes: boolean
+  /** The same kind, label, username and website as a secret you have, or an earlier row. */
+  duplicate: boolean
+}
+
+export interface ImportSkip {
+  /** The file line the row starts on. */
+  line: number
+  label: string
+  reason: 'no-password' | 'empty-note' | 'unsupported' | 'username-too-long' | 'url-too-long'
+}
+
+export interface ImportPreview {
+  source: ImportSource
+  rows: ImportRow[]
+  skipped: ImportSkip[]
+  /** Imported rows that had a one-time-code secret, which Still doesn't keep. */
+  oneTimeCodes: number
+}
+
 export interface BackupSummary {
   lenses: number
   secrets: number
