@@ -35,6 +35,9 @@ use crate::session::{SecretText, SessionError, Unlocked, WrappedLensKey};
 use crate::sodium;
 use crate::v2;
 
+mod import;
+pub use import::{notes_label, ImportTarget, Imported};
+
 /// The stored values, under the names older versions used in localStorage.
 pub mod keys {
     pub const MASTER_KEY: &str = "still-encrypted-master-key";
