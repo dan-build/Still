@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **Development tool updates for new advisories.** Vite 8.4.6 (a critical advisory for a dev server exposed to the network; Still's only listens on your own machine), `ws` 8.23.4 (inside happy-dom), `js-yaml` 4.3.3, `minimatch`, `semver` and `@isaacs/nonrecursive-glob-match`. None of them is in the app. Vite builds the app's page: the newer version minifies the JavaScript slightly differently, and the CSS and fonts come out byte for byte the same.
+
 ## [0.12.3] - 2026-12-07
 
 ### Security
