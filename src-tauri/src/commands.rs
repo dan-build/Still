@@ -890,7 +890,7 @@ pub fn import_trash_source(
         Some(c) if c.imported => c.path.clone(),
         _ => return Err(CommandError("nothing-chosen")),
     };
-    trash::delete(&path).map_err(|_| CommandError("trash-failed"))?;
+    crate::store::move_to_trash(&path).map_err(|_| CommandError("trash-failed"))?;
     *chosen = None;
     Ok(())
 }

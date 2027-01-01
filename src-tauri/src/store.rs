@@ -352,7 +352,7 @@ impl Store {
         if !self.kept_copies().iter().any(|kept| kept == name) {
             return Err(StoreError::Unreadable);
         }
-        trash::delete(self.dir.join(name)).map_err(|_| StoreError::Io)
+        move_to_trash(&self.dir.join(name)).map_err(|_| StoreError::Io)
     }
 
     /// Writes this v2 vault as a backup at `dest`, a place the user chose:
@@ -622,6 +622,23 @@ fn read_vault(bytes: &[u8]) -> Loaded {
             _ => Loaded::Unreadable,
         },
         _ => Loaded::Unreadable,
+    }
+}
+
+/// Moves a file to the Trash. On macOS through NSFileManager: the trash
+/// crate's default runs osascript to tell Finder to delete it, which starts
+/// a process, needs Automation permission for Finder, and fails without it.
+pub fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        let mut context = trash::TrashContext::default();
+        context.set_delete_method(DeleteMethod::NsFileManager);
+        context.delete(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        trash::delete(path)
     }
 }
 
