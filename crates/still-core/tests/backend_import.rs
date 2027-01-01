@@ -272,3 +272,55 @@ fn imports_into_a_v2_vault_and_reopens() {
     let mail = lenses[0]["items"][0]["id"].as_str().unwrap();
     assert_eq!(vault.reveal_item(work, mail).unwrap().expose(), "pw 1");
 }
+
+#[test]
+fn a_staged_import_waits_for_confirm_and_goes_at_lock() {
+    let (disk, mut vault) = unlocked();
+    let before = disk.0.borrow().data.clone();
+    let preview = vault.import_stage(csv(BITWARDEN)).unwrap();
+    assert_eq!(preview.rows.len(), 4);
+    assert_eq!(preview.rows[0].label, "Mail");
+    assert!(preview.rows[0].has_notes);
+    assert!(!preview.rows[0].duplicate);
+    // Staging writes nothing, and the preview holds no secret.
+    assert_eq!(disk.0.borrow().data, before);
+    assert!(!format!("{preview:?}").contains("pw 1"));
+
+    // Lock drops it.
+    vault.lock();
+    vault.unlock(&secret("pw-123456")).unwrap();
+    assert_eq!(
+        vault.import_confirm(&target("A")),
+        Err(VaultError::NothingChosen)
+    );
+
+    // Cancel drops it.
+    vault.import_stage(csv(BITWARDEN)).unwrap();
+    vault.import_cancel();
+    assert_eq!(
+        vault.import_confirm(&target("A")),
+        Err(VaultError::NothingChosen)
+    );
+
+    // A failed write keeps it for another try; a confirmed one is used up.
+    vault.import_stage(csv(BITWARDEN)).unwrap();
+    disk.0.borrow_mut().fail_all = true;
+    assert_eq!(
+        vault.import_confirm(&target("A")),
+        Err(VaultError::WriteFailed)
+    );
+    disk.0.borrow_mut().fail_all = false;
+    assert_eq!(
+        vault.import_confirm(&target("A")),
+        Ok(Imported {
+            lenses: 1,
+            secrets: 5
+        })
+    );
+    assert_eq!(
+        vault.import_confirm(&target("A")),
+        Err(VaultError::NothingChosen)
+    );
+    vault.lock();
+    assert!(vault.import_stage(csv(BITWARDEN)).is_err());
+}

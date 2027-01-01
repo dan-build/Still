@@ -4,7 +4,7 @@
 //! wouldn't keep.
 
 use super::*;
-use crate::import::{Kind, Row};
+use crate::import::{Kind, Parsed, Row, Skipped, Source};
 
 /// Where the rows go.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,12 +25,82 @@ pub struct Imported {
     pub secrets: usize,
 }
 
+/// A staged import as the page sees it: no password or note text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preview {
+    pub source: Source,
+    pub rows: Vec<PreviewRow>,
+    pub skipped: Vec<Skipped>,
+    pub one_time_codes: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreviewRow {
+    pub label: String,
+    pub kind: Kind,
+    pub username: String,
+    pub url: String,
+    pub folder: String,
+    /// Its notes will be saved as a note of their own.
+    pub has_notes: bool,
+    pub duplicate: bool,
+}
+
 /// A password's notes are saved as a note with this label.
 pub fn notes_label(label: &str) -> String {
     format!("{label} (notes)")
 }
 
 impl<S: Storage, K: Keys> Backend<S, K> {
+    /// Keeps a parsed export until it's confirmed or cancelled, replacing
+    /// any other, and returns what it holds. Lock drops it.
+    pub fn import_stage(&mut self, parsed: Parsed) -> Result<Preview, VaultError> {
+        let duplicates = self.import_duplicates(&parsed.rows)?;
+        let preview = Preview {
+            source: parsed.source,
+            rows: parsed
+                .rows
+                .iter()
+                .zip(duplicates)
+                .map(|(row, duplicate)| PreviewRow {
+                    label: row.label.clone(),
+                    kind: row.kind,
+                    username: row.username.clone(),
+                    url: row.url.clone(),
+                    folder: row.folder.clone(),
+                    has_notes: row.notes.is_some(),
+                    duplicate,
+                })
+                .collect(),
+            skipped: parsed.skipped.clone(),
+            one_time_codes: parsed.one_time_codes,
+        };
+        let session = self.session.as_mut().ok_or(VaultError::Locked)?;
+        session.import = Some(parsed);
+        Ok(preview)
+    }
+
+    /// Imports the staged export. It stays staged if the write fails, so it
+    /// can be tried again.
+    pub fn import_confirm(&mut self, target: &ImportTarget) -> Result<Imported, VaultError> {
+        let session = self.session.as_mut().ok_or(VaultError::Locked)?;
+        let parsed = session.import.take().ok_or(VaultError::NothingChosen)?;
+        let result = self.import_rows(&parsed.rows, target);
+        if result.is_err() {
+            if let Some(session) = self.session.as_mut() {
+                session.import = Some(parsed);
+            }
+        }
+        result
+    }
+
+    /// Drops the staged export, if any.
+    pub fn import_cancel(&mut self) {
+        if let Some(session) = self.session.as_mut() {
+            session.import = None;
+        }
+    }
+
     /// For each row, whether it looks like a duplicate: the same kind, label,
     /// username and website as a secret in a Lens that opened, or as an
     /// earlier row. Passwords aren't compared.
