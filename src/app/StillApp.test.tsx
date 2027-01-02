@@ -42,6 +42,7 @@ vi.mock('./App', () => ({
     ),
 }))
 
+import { VaultApiError } from '@/platform/tauri/vaultApi'
 import StillApp from './StillApp'
 
 afterEach(() => {
@@ -93,6 +94,15 @@ describe('start-up screens', () => {
     await screen.findByText('the app')
     expect(restore.check).toHaveBeenCalledWith('old-pass')
     expect(restore.confirm).toHaveBeenCalledOnce()
+  })
+
+  it('says when a backup asks for more than Still ever uses', async () => {
+    startup.open.mockResolvedValue({ kind: 'unreadable' })
+    restore.choose.mockRejectedValue(new VaultApiError('too-costly'))
+    render(createElement(StillApp))
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore from a backup…' }))
+    await screen.findByText("That backup needs more memory or time to open than Still ever uses, so it won't be opened.")
+    expect(restore.check).not.toHaveBeenCalled()
   })
 
   it('offers the kept copy when unlocking finds the vault damaged', async () => {

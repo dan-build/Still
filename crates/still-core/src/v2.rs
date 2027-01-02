@@ -34,6 +34,9 @@ pub const OPS_MIN: u64 = sodium::ARGON2ID_OPS_SENSITIVE;
 pub const OPS_MAX: u64 = 16;
 pub const MEM_MIN: u64 = sodium::ARGON2ID_MEM_SENSITIVE;
 pub const MEM_MAX: u64 = 4 << 30;
+/// The most passes Still itself writes (the Stronger setting, twice
+/// SENSITIVE's); with MEM_MIN, the most a backup may ask for.
+pub const OPS_WRITTEN_MAX: u64 = OPS_MIN * 2;
 
 const MASTER_KEY_AD: &[u8] = b"still-vault/2/master-key\0";
 const BODY_AD: &[u8] = b"still-vault/2/body\0";

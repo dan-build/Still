@@ -288,7 +288,13 @@ export default function StillHome({ notice, onDamaged, onReplaced }: StillHomePr
       if (chosen.name) setRestoreChosen({ name: chosen.name, modifiedAt: chosen.modifiedAt })
     } catch (error) {
       const code = error instanceof VaultApiError ? error.code : 'failed'
-      showToast({ message: code === 'not-a-vault' ? "That file isn't a Still backup." : "Couldn't open the backup.", tone: 'error' })
+      const message =
+        code === 'not-a-vault'
+          ? "That file isn't a Still backup."
+          : code === 'too-costly'
+            ? "That backup needs more memory or time to open than Still ever uses, so it won't be opened."
+            : "Couldn't open the backup."
+      showToast({ message, tone: 'error' })
     }
   }
 
