@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Security
+
+- **A backup can't ask for more work than Still ever does.** A backup's file records the settings its password step runs with, and Still ran whatever it found (up to 16 passes over 4 GiB of memory) once you typed the backup's password, which could freeze a Mac with little memory, and kept those settings if you restored it. Still now refuses, as soon as you choose the file, a backup that asks for more than Still itself ever writes (8 passes over 1 GiB, the "Stronger" setting), before any password step. Every backup Still has made still restores, and your vault file opens as before.
+
 ## [0.13.0] - 2026-12-31
 
 ### Added
