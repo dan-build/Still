@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.13.1] - 2027-01-01
+
 ### Security
 
 - **A backup can't ask for more work than Still ever does.** A backup's file records the settings its password step runs with, and Still ran whatever it found (up to 16 passes over 4 GiB of memory) once you typed the backup's password, which could freeze a Mac with little memory, and kept those settings if you restored it. Still now refuses, as soon as you choose the file, a backup that asks for more than Still itself ever writes (8 passes over 1 GiB, the "Stronger" setting), before any password step. Every backup Still has made still restores, and your vault file opens as before.
@@ -266,7 +268,8 @@ First public pre-release, for macOS.
 - An Archive (recycle bin) that keeps forgotten Lenses for 7 days.
 - Offline by design: no accounts, servers or telemetry.
 
-[Unreleased]: https://github.com/dan-build/Still/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/dan-build/Still/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/dan-build/Still/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/dan-build/Still/compare/v0.12.3...v0.13.0
 [0.12.3]: https://github.com/dan-build/Still/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/dan-build/Still/compare/v0.12.1...v0.12.2
