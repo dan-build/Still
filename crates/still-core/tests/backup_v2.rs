@@ -75,6 +75,42 @@ fn refuses_files_that_are_not_v2_vaults_or_are_damaged() {
     );
 }
 
+/// `a_backup()` with other Argon2id settings in its header (still inside
+/// the format's range, so it reads as a v2 file).
+fn a_backup_with(ops_limit: u64, mem_limit: u64) -> String {
+    let mut file = backup::parse(&a_backup()).unwrap();
+    file.kdf.ops_limit = ops_limit;
+    file.kdf.mem_limit = mem_limit;
+    file.to_json()
+}
+
+#[test]
+fn reads_a_backup_made_with_the_settings_still_writes() {
+    use still_core::v2::{MEM_MIN, OPS_MIN};
+    // Standard, and Stronger (twice the passes, the same memory).
+    for ops in [OPS_MIN, OPS_MIN * 2] {
+        assert!(backup::parse(&a_backup_with(ops, MEM_MIN)).is_ok(), "{ops}");
+    }
+}
+
+// Known bug: a crafted backup can ask for up to 16 passes and 4 GiB, which
+// Still runs after the password is typed (and keeps if restored).
+#[test]
+#[should_panic(expected = "known bug")]
+fn refuses_a_backup_that_asks_for_more_than_still_writes() {
+    use still_core::v2::{MEM_MAX, MEM_MIN, OPS_MAX, OPS_MIN};
+    for (ops, mem) in [
+        (OPS_MIN * 2 + 1, MEM_MIN),
+        (OPS_MIN, MEM_MIN + 1),
+        (OPS_MAX, MEM_MAX),
+    ] {
+        assert!(
+            backup::parse(&a_backup_with(ops, mem)).is_err(),
+            "known bug: {ops} passes, {mem} bytes"
+        );
+    }
+}
+
 #[test]
 fn backs_up_only_an_unlocked_v2_vault_exactly_as_stored() {
     use still_core::vault::backend::VaultError;
