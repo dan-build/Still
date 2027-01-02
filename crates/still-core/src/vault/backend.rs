@@ -488,9 +488,9 @@ impl Strength {
     fn kdf(self) -> v2::Kdf {
         match self {
             Self::Standard => v2::Kdf::new_sensitive(),
-            // Twice OPS_MIN is well inside OPS_MAX, so no check is needed.
+            // OPS_WRITTEN_MAX is well inside OPS_MAX, so no check is needed.
             Self::Stronger => v2::Kdf {
-                ops_limit: v2::OPS_MIN * 2,
+                ops_limit: v2::OPS_WRITTEN_MAX,
                 ..v2::Kdf::new_sensitive()
             },
         }

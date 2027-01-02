@@ -85,7 +85,7 @@ export class FakeVault implements VaultApi {
   /** What the save dialog returns: a file name, or null for Cancel. */
   backupSavedAs: string | null = 'Still backup 2026-11-08.json'
   /** The backup the open dialog picks (null for Cancel), with its password and contents. */
-  backupChosen: { name: string; modifiedAt: number; password: string; summary: BackupSummary; lenses: FakeLens[] } | 'not-a-vault' | null = null
+  backupChosen: { name: string; modifiedAt: number; password: string; summary: BackupSummary; lenses: FakeLens[] } | 'not-a-vault' | 'too-costly' | null = null
   private backupChecked = false
   /**
    * The CSV export the open dialog picks (null for Cancel), or a code Rust
@@ -277,14 +277,15 @@ export class FakeVault implements VaultApi {
     this.backupChecked = false
     const chosen = this.backupChosen
     if (chosen === null) return { name: null }
-    if (chosen === 'not-a-vault') throw new VaultApiError('not-a-vault')
+    // As in Rust, both are refused when the file is chosen.
+    if (chosen === 'not-a-vault' || chosen === 'too-costly') throw new VaultApiError(chosen)
     return { name: chosen.name, modifiedAt: chosen.modifiedAt }
   }
 
   async restoreCheck(password: string) {
     this.calls.push('restoreCheck')
     const chosen = this.backupChosen
-    if (!chosen || chosen === 'not-a-vault') throw new VaultApiError('nothing-chosen')
+    if (!chosen || typeof chosen === 'string') throw new VaultApiError('nothing-chosen')
     if (password !== chosen.password) throw new VaultApiError('wrong-password')
     this.backupChecked = true
     return chosen.summary
@@ -293,7 +294,7 @@ export class FakeVault implements VaultApi {
   async restoreConfirm() {
     this.calls.push('restoreConfirm')
     const chosen = this.backupChosen
-    if (!chosen || chosen === 'not-a-vault' || !this.backupChecked) throw new VaultApiError('not-checked')
+    if (!chosen || typeof chosen === 'string' || !this.backupChecked) throw new VaultApiError('not-checked')
     if (this.failChanges) throw new VaultApiError('write-failed')
     const kept = this.password !== null ? 'vault-before-restore.json' : null
     // As in Rust: the backup becomes the vault, and the vault locks.

@@ -1270,6 +1270,16 @@ describe('backups', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('refuses a backup that asks for more than Still ever uses', async () => {
+    const vault = seedVault()
+    vault.backupChosen = 'too-costly'
+    await unlock()
+    vaultMenu('Restore from a backup…')
+    await screen.findByText("That backup needs more memory or time to open than Still ever uses, so it won't be opened.")
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(vault.calls).not.toContain('restoreCheck')
+  })
+
   it('lists kept copies and moves one to the Trash after asking', async () => {
     const vault = seedVault()
     vault.kept = [

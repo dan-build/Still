@@ -25,6 +25,11 @@ pub enum BackupError {
     WrongPassword,
     /// The password opened it, but its contents are damaged.
     Damaged,
+    /// Its Argon2id settings ask for more than Still ever writes (over
+    /// `OPS_WRITTEN_MAX` passes or `MEM_MIN` bytes): refused before any
+    /// password step, so a crafted file can't make Still run (and keep)
+    /// up to 16 passes over 4 GiB.
+    TooCostly,
     /// Anything else, such as not enough memory for Argon2id.
     Failed,
 }
@@ -35,14 +40,21 @@ impl BackupError {
             Self::NotAVault => "not-a-vault",
             Self::WrongPassword => "wrong-password",
             Self::Damaged => "damaged",
+            Self::TooCostly => "too-costly",
             Self::Failed => "failed",
         }
     }
 }
 
-/// Reads a backup file's text as a v2 vault, before any password step.
+/// Reads a backup file's text as a v2 vault, before any password step,
+/// and refuses Argon2id settings beyond what Still writes. (The vault file
+/// itself still opens with any settings the format allows.)
 pub fn parse(text: &str) -> Result<v2::File, BackupError> {
-    v2::File::parse(text).map_err(|_| BackupError::NotAVault)
+    let file = v2::File::parse(text).map_err(|_| BackupError::NotAVault)?;
+    if file.kdf.ops_limit > v2::OPS_WRITTEN_MAX || file.kdf.mem_limit > v2::MEM_MIN {
+        return Err(BackupError::TooCostly);
+    }
+    Ok(file)
 }
 
 /// Opens a backup with its password (Argon2id with its recorded settings)
